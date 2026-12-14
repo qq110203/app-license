@@ -25,8 +25,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.licensedemo
         PRODUCT_NAME: LicenseDemo
-        MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "1.2"
+        CURRENT_PROJECT_VERSION: "3"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "NO"
     info:
@@ -43,3 +43,4 @@ targets:
         # 本地开发走 HTTP 时用；正式环境必须是 HTTPS，可整段删掉
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true   # 仅测试用：允许连 http://192.168.x.x，上线前删掉

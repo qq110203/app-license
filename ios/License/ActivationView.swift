@@ -73,7 +73,8 @@ struct ActivationView: View {
                 .padding(.vertical, 14)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(manager.isWorking || formatted.count != 24)
+            // 20 位纯数字/字母才放行（不要用带横线的 formatted 长度判断，会差 3 个短横线）
+            .disabled(manager.isWorking || input.count != 20)
             .padding(.horizontal, 24)
 
             if case .needsActivation(.deviceMismatch) = manager.state {

@@ -4,10 +4,10 @@ import SwiftUI
 // ============================================================
 // 需要你替换的地方：baseURL
 // ============================================================
-let licenseBaseURL = "https://license.example.com"   // 换成你的域名，必须 HTTPS
+let licenseBaseURL = "http://192.168.1.3:8787"   // 测试用：跟电脑同一个 Wi-Fi；正式环境换成 https://你的域名
 
 // 构建标记：界面底部会显示，用来确认手机上跑的是哪一版
-let appBuildStamp = "B20261214-02"
+let appBuildStamp = "B20261214-03"
 
 @MainActor
 final class LicenseManager: ObservableObject {
