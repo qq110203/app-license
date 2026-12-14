@@ -6,6 +6,9 @@ import SwiftUI
 // ============================================================
 let licenseBaseURL = "https://license.example.com"   // 换成你的域名，必须 HTTPS
 
+// 构建标记：界面左下角会显示，用来确认手机上跑的是哪一版
+let appBuildStamp = "B20261214-01"
+
 @MainActor
 final class LicenseManager: ObservableObject {
 

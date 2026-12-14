@@ -103,16 +103,14 @@ struct LicenseGate<Content: View>: View {
             switch manager.state {
             case .checking:
                 ProgressView("正在校验授权…")
-            case .activated, .grace:
-                content()
+            case .activated(let exp):
+                // 双保险：状态说已激活，还要再比一次到期时间，过期一律不放行
+                if exp > Date() { content() } else { expiredScreen }
+            case .grace(let exp):
+                // 宽限期也只给到头后 7 天，超出就锁死
+                if Date() < exp.addingTimeInterval(7 * 86400) { content() } else { expiredScreen }
             case .expired:
-                VStack(spacing: 16) {
-                    Image(systemName: "clock.badge.exclamationmark").font(.largeTitle)
-                    Text("授权已到期").font(.title3.bold())
-                    Text("请续费后重新激活").foregroundStyle(.secondary)
-                    Button("我已续费，重新校验") { manager.start() }
-                        .buttonStyle(.borderedProminent)
-                }
+                expiredScreen
             case .revoked:
                 VStack(spacing: 16) {
                     Image(systemName: "xmark.seal").font(.largeTitle).foregroundStyle(.red)
@@ -123,7 +121,23 @@ struct LicenseGate<Content: View>: View {
                 ActivationView(manager: manager)
             }
         }
+        .overlay(alignment: .bottom) {
+            Text(appBuildStamp)
+                .font(.system(size: 9))
+                .foregroundStyle(.tertiary)
+                .padding(.bottom, 2)
+        }
         .task { if case .checking = manager.state { manager.start() } }
+    }
+
+    private var expiredScreen: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "clock.badge.exclamationmark").font(.largeTitle)
+            Text("授权已到期").font(.title3.bold())
+            Text("请续费后重新激活").foregroundStyle(.secondary)
+            Button("我已续费，重新校验") { manager.start() }
+                .buttonStyle(.borderedProminent)
+        }
     }
 }
 
