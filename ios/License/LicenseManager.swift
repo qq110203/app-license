@@ -6,8 +6,8 @@ import SwiftUI
 // ============================================================
 let licenseBaseURL = "https://license.example.com"   // 换成你的域名，必须 HTTPS
 
-// 构建标记：界面左下角会显示，用来确认手机上跑的是哪一版
-let appBuildStamp = "B20261214-01"
+// 构建标记：界面底部会显示，用来确认手机上跑的是哪一版
+let appBuildStamp = "B20261214-02"
 
 @MainActor
 final class LicenseManager: ObservableObject {
@@ -35,6 +35,15 @@ final class LicenseManager: ObservableObject {
         case .activated, .grace: return true
         default: return false
         }
+    }
+
+    /// 启动硬门禁用的同步判定：本地必须有一份「验签通过 + 设备匹配 + 未过期」的授权。
+    /// 不依赖网络、不依赖异步状态机，第一帧就能算出来，没授权只能是 false。
+    var hasValidLocalLicense: Bool {
+        guard let token = KeychainStore.string(forKey: KeychainStore.licenseTokenKey),
+              let payload = LicenseToken.verify(token),
+              DeviceIdentity.isSameDevice(payload.device) else { return false }
+        return Date(timeIntervalSince1970: TimeInterval(payload.exp)) > Date()
     }
 
     // ---- 策略参数 ----
