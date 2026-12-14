@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import MachO
 import UIKit
 
 /// 运行环境自检。

@@ -51,7 +51,7 @@ struct ActivationView: View {
                 .padding()
                 .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
                 .focused($focused)
-                .onChange(of: input) { _, newValue in
+                .onChange(of: input) { newValue in
                     input = newValue.uppercased().filter { $0.isLetter || $0.isNumber }
                 }
 
