@@ -1,0 +1,48 @@
+# Caddy 反向代理配置
+# 用法：
+#   1) 生成密码哈希（bcrypt）：
+#      docker run --rm caddy:2-alpine caddy hash-password --plaintext '你的管理台密码'
+#   2) 在项目根目录建 .env，填 DOMAIN / ACME_EMAIL / ADMIN_USER / ADMIN_HASH
+#   3) docker compose --profile tls up -d --build
+#
+# 变量在 compose 里通过 environment 注入；单独跑 caddy 时用环境变量传。
+
+{
+	email {$ACME_EMAIL:you@example.com}
+	# 调试时可打开，走本地 CA：
+	# local_certs
+}
+
+{$DOMAIN:license.example.com} {
+	encode zstd gzip
+
+	# ---- 管理台 / 管理接口：Basic Auth（第一道门）----
+	# 第二道门是 app 自己的 x-admin-token，两层互不替代。
+	# 注意：ADMIN_HASH 为空会让 Caddy 启动失败，必须先 hash-password。
+	@admin path /admin* /admin-ui /admin-ui/*
+	basic_auth @admin {
+		{$ADMIN_USER:admin} {$ADMIN_HASH}
+	}
+
+	# ---- 安全响应头 ----
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		-Server
+	}
+
+	# ---- 反代到应用容器 ----
+	reverse_proxy license:8787 {
+		health_uri /healthz
+		health_interval 30s
+		health_timeout 5s
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# 老版本 Caddy（< 2.8）把 basic_auth 换成 basicauth，语法相同。

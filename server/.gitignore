@@ -1,0 +1,8 @@
+node_modules/
+data/
+keys/
+.env
+codes-*.csv
+*.db
+*.db-wal
+*.db-shm

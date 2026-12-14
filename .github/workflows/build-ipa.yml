@@ -1,0 +1,68 @@
+name: Build unsigned IPA
+
+# 没有 Mac 时的替代方案：让 GitHub 的 macOS 机器帮你编译，产出一个未签名 IPA。
+# 之后用 Sideloadly / AltStore 在 Windows 上签名安装即可。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ipa.yml"
+
+jobs:
+  build:
+    # macos-15 自带 Xcode 16；如果编译报 SDK 问题，可改成 macos-14
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios/LicenseDemo
+        run: xcodegen generate
+
+      - name: Build (code signing disabled)
+        working-directory: ios/LicenseDemo
+        run: |
+          xcodebuild \
+            -project LicenseDemo.xcodeproj \
+            -scheme LicenseDemo \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package IPA
+        working-directory: ios/LicenseDemo
+        run: |
+          APP="build/Build/Products/Release-iphoneos/LicenseDemo.app"
+          if [ ! -d "$APP" ]; then
+            echo "未找到编译产物：$APP"
+            ls -R build/Build/Products || true
+            exit 1
+          fi
+          rm -rf Payload LicenseDemo-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry LicenseDemo-unsigned.ipa Payload
+          ls -lh LicenseDemo-unsigned.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LicenseDemo-unsigned-ipa
+          path: ios/LicenseDemo/LicenseDemo-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

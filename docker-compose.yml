@@ -1,0 +1,65 @@
+name: app-license
+
+services:
+  license:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    image: app-license-server:1.0.0
+    container_name: app-license
+    restart: unless-stopped
+    # 必须先 cp server/.env.example server/.env 并填好 ADMIN_TOKEN 等
+    env_file:
+      - ./server/.env
+    environment:
+      PORT: "8787"
+      DB_FILE: /app/data/license.db
+    ports:
+      # 只绑本机回环：外网一律走 Caddy，避免绕过 HTTPS 和 Basic Auth
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - license-data:/app/data
+      - license-keys:/app/keys
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 反向代理 + 自动 HTTPS，只有加 --profile tls 时才启动
+  caddy:
+    image: caddy:2-alpine
+    container_name: app-license-caddy
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      license:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-license.example.com}
+      ACME_EMAIL: ${ACME_EMAIL:-you@example.com}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_HASH: ${ADMIN_HASH:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  license-data:
+    name: app-license-data
+  license-keys:
+    name: app-license-keys
+  caddy-data:
+    name: app-license-caddy-data
+  caddy-config:
+    name: app-license-caddy-config

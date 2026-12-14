@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>卡密管理台</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --line:#e6e8ec; --text:#1d2129; --sub:#86909c;
+    --brand:#2b6cf6; --ok:#12a150; --warn:#d97706; --danger:#e5484d;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1120px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:18px;margin:0}
+  .sub{color:var(--sub);font-size:12px;margin-top:2px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .card + .card{margin-top:14px}
+  .card h2{font-size:14px;margin:0 0 12px;font-weight:600}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  label{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
+  input,select{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;
+    background:#fff;color:var(--text);font-size:13px;outline:none}
+  input:focus,select:focus{border-color:var(--brand)}
+  button{height:34px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fff;
+    color:var(--text);font-size:13px;cursor:pointer}
+  button:hover{border-color:#c9ced6}
+  button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  button.primary:hover{filter:brightness(.95)}
+  button.danger{color:var(--danger)}
+  button.mini{height:26px;padding:0 9px;font-size:12px;border-radius:6px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .stat b{display:block;font-size:22px;font-weight:600;line-height:1.2}
+  .stat span{font-size:12px;color:var(--sub)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--sub);font-weight:500;font-size:12px}
+  tbody tr:hover{background:#fafbfc}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+  .badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11.5px;line-height:18px}
+  .b-unused{background:#eef2ff;color:#3b5bdb}
+  .b-activated{background:#e8f8ef;color:var(--ok)}
+  .b-revoked{background:#fdecec;color:var(--danger)}
+  .muted{color:var(--sub)}
+  .pager{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--sub)}
+  .out{margin-top:12px;max-height:220px;overflow:auto;border:1px dashed var(--line);border-radius:8px;padding:10px;display:none}
+  .out code{display:block;padding:2px 0}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1d2129;color:#fff;
+    padding:9px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.2s}
+  .toast.show{opacity:1}
+  .gate{max-width:420px;margin:80px auto}
+  @media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}th:nth-child(6),td:nth-child(6){display:none}}
+</style>
+</head>
+<body>
+
+<div class="wrap" id="app" hidden>
+  <div class="top">
+    <div>
+      <h1>卡密管理台</h1>
+      <div class="sub" id="who"></div>
+    </div>
+    <button onclick="logout()">退出</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <h2>批量生成</h2>
+    <div class="row">
+      <div><label>数量（1-500）</label><input id="g-count" type="number" value="10" min="1" max="500" style="width:110px"></div>
+      <div><label>套餐</label>
+        <select id="g-plan"><option value="pro">pro</option><option value="pro-max">pro-max</option><option value="trial">trial</option></select>
+      </div>
+      <div><label>有效天数</label><input id="g-days" type="number" value="365" min="1" style="width:110px"></div>
+      <div style="flex:1;min-width:180px"><label>备注</label><input id="g-note" placeholder="如：2026双12首批" style="width:100%"></div>
+      <button class="primary" onclick="generate()">生成</button>
+    </div>
+    <div class="out" id="gen-out"></div>
+  </div>
+
+  <div class="card">
+    <h2>卡密列表</h2>
+    <div class="row" style="margin-bottom:12px">
+      <div><label>状态</label>
+        <select id="f-status" onchange="page=0;load()">
+          <option value="">全部</option>
+          <option value="unused">未使用</option>
+          <option value="activated">已激活</option>
+          <option value="revoked">已吊销</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:200px"><label>搜索</label>
+        <input id="f-q" placeholder="注册码 / 设备指纹前缀 / 备注" style="width:100%" onkeydown="if(event.key==='Enter'){page=0;load()}">
+      </div>
+      <button onclick="page=0;load()">查询</button>
+      <button onclick="exportCsv()">导出本页</button>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr>
+          <th>注册码</th><th>套餐</th><th>状态</th><th>绑定设备</th><th>到期时间</th><th>换机</th><th>操作</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <button class="mini" onclick="prev()">上一页</button>
+      <span id="pginfo"></span>
+      <button class="mini" onclick="next()">下一页</button>
+    </div>
+  </div>
+</div>
+
+<div class="card gate" id="gate">
+  <h2>请输入管理员 Token</h2>
+  <div class="row">
+    <input id="token" type="password" placeholder="ADMIN_TOKEN" style="flex:1" onkeydown="if(event.key==='Enter')saveToken()">
+    <button class="primary" onclick="saveToken()">进入</button>
+  </div>
+  <p class="sub" style="margin:10px 0 0">Token 只保存在本浏览器的 sessionStorage，关闭标签页即失效。</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PAGE_SIZE = 20;
+let token = sessionStorage.getItem('adminToken') || '';
+let page = 0, total = 0, lastRows = [];
+
+const $ = (id) => document.getElementById(id);
+const pretty = (c) => (c || '').match(/.{1,5}/g)?.join('-') ?? '';
+const fmtDate = (ts) => ts ? new Date(ts * 1000).toLocaleString('zh-CN', {hour12:false}) : '—';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+async function api(path, opts = {}){
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type':'application/json', 'x-admin-token': token, ...(opts.headers || {}) }
+  });
+  let data = {};
+  try { data = await res.json(); } catch {}
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+
+function saveToken(){
+  token = $('token').value.trim();
+  if (!token) return;
+  sessionStorage.setItem('adminToken', token);
+  boot();
+}
+
+function logout(){
+  sessionStorage.removeItem('adminToken');
+  token = ''; location.reload();
+}
+
+async function boot(){
+  if (!token) return;
+  try {
+    await load();
+    $('gate').hidden = true; $('app').hidden = false;
+    $('who').textContent = 'API: ' + location.origin;
+  } catch (e) {
+    toast('Token 校验失败：' + e.message);
+    sessionStorage.removeItem('adminToken'); token = '';
+  }
+}
+
+async function load(){
+  const q = $('f-q').value.trim();
+  const status = $('f-status').value;
+  const params = new URLSearchParams({ limit: PAGE_SIZE, offset: page * PAGE_SIZE });
+  if (status) params.set('status', status);
+  if (q) params.set('q', q);
+
+  const r = await api('/admin/codes?' + params);
+  total = r.total; lastRows = r.data;
+  renderStats(r.stats || [], r.total);
+  renderRows(r.data);
+  $('pginfo').textContent = `第 ${page + 1} 页 · 共 ${total} 条`;
+}
+
+function renderStats(stats, totalAll){
+  const map = Object.fromEntries(stats.map(s => [s.status, s.n]));
+  const unused = map.unused || 0, act = map.activated || 0, rev = map.revoked || 0;
+  const sum = unused + act + rev;
+  $('stats').innerHTML = `
+    <div class="stat"><b>${sum}</b><span>总卡密</span></div>
+    <div class="stat"><b style="color:var(--brand)">${unused}</b><span>未使用</span></div>
+    <div class="stat"><b style="color:var(--ok)">${act}</b><span>已激活</span></div>
+    <div class="stat"><b style="color:var(--danger)">${rev}</b><span>已吊销</span></div>`;
+}
+
+function renderRows(rows){
+  if (!rows.length){
+    $('tbody').innerHTML = `<tr><td colspan="7" class="muted" style="padding:24px;text-align:center">没有数据</td></tr>`;
+    return;
+  }
+  $('tbody').innerHTML = rows.map(r => {
+    const expired = r.expire_at && r.expire_at * 1000 < Date.now();
+    const st = r.status === 'activated' && expired ? 'expired' : r.status;
+    const badge = {
+      unused: '<span class="badge b-unused">未使用</span>',
+      activated: '<span class="badge b-activated">已激活</span>',
+      expired: '<span class="badge b-revoked">已过期</span>',
+      revoked: '<span class="badge b-revoked">已吊销</span>'
+    }[st];
+    return `<tr>
+      <td><code>${esc(pretty(r.code))}</code></td>
+      <td>${esc(r.plan)}</td>
+      <td>${badge}</td>
+      <td>${r.device ? `<code title="${esc(r.device)}">${esc(r.device.slice(0, 10))}…</code>` : '<span class="muted">—</span>'}</td>
+      <td>${fmtDate(r.expire_at)}</td>
+      <td>${r.transfer_count || 0}</td>
+      <td>
+        <button class="mini" onclick="copyText('${esc(r.code)}')">复制</button>
+        <button class="mini" onclick="extend('${esc(r.code)}')">延期</button>
+        ${r.status !== 'revoked' ? `<button class="mini danger" onclick="revoke('${esc(r.code)}')">吊销</button>` : ''}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function generate(){
+  const count = Number($('g-count').value || 0);
+  const plan = $('g-plan').value;
+  const days = Number($('g-days').value || 0);
+  const note = $('g-note').value.trim() || null;
+  if (!count || count < 1) return toast('数量不合法');
+  try {
+    const r = await api('/admin/codes', {
+      method: 'POST',
+      body: JSON.stringify({ count, plan, days, note })
+    });
+    const box = $('gen-out');
+    box.style.display = 'block';
+    box.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <b>已生成 ${r.count} 张</b>
+        <span>
+          <button class="mini" onclick="copyBatch()">复制全部</button>
+          <button class="mini" onclick="downloadCsv()">下载 CSV</button>
+        </span>
+      </div>` + r.codes.map(c => `<code>${esc(c)}</code>`).join('');
+    window._lastBatch = r.codes;
+    toast(`已生成 ${r.count} 张`);
+    page = 0; load();
+  } catch (e) { toast('生成失败：' + e.message); }
+}
+
+function copyBatch(){
+  copyText((window._lastBatch || []).join('\n'));
+}
+
+function downloadCsv(){
+  const rows = ['code', ...(window._lastBatch || [])];
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'codes-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv';
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+function exportCsv(){
+  if (!lastRows.length) return toast('本页没有数据');
+  const head = 'code,plan,status,device,expire_at,transfer_count,note';
+  const body = lastRows.map(r => [pretty(r.code), r.plan, r.status, r.device || '',
+    r.expire_at ? new Date(r.expire_at * 1000).toISOString() : '', r.transfer_count || 0,
+    `"${(r.note || '').replace(/"/g, '""')}"`].join(','));
+  const blob = new Blob([head + '\n' + body.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'codes-page.csv'; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function revoke(code){
+  if (!confirm('确认吊销 ' + pretty(code) + '？客户端下次续期会立即失效。')) return;
+  try {
+    await api('/admin/codes/' + encodeURIComponent(code) + '/revoke', {
+      method: 'POST', body: JSON.stringify({ reason: 'manual' })
+    });
+    toast('已吊销'); load();
+  } catch (e) { toast('操作失败：' + e.message); }
+}
+
+async function extend(code){
+  const v = prompt('延长天数（负数表示缩短）', '30');
+  if (v === null) return;
+  const days = Number(v);
+  if (!Number.isFinite(days) || days === 0) return toast('天数不合法');
+  try {
+    await api('/admin/codes/' + encodeURIComponent(code) + '/extend', {
+      method: 'POST', body: JSON.stringify({ days })
+    });
+    toast('已调整到期时间'); load();
+  } catch (e) { toast('操作失败：' + e.message); }
+}
+
+function copyText(text){
+  navigator.clipboard.writeText(text).then(() => toast('已复制')).catch(() => toast('复制失败'));
+}
+
+function prev(){ if (page > 0) { page--; load(); } }
+function next(){ if ((page + 1) * PAGE_SIZE < total) { page++; load(); } }
+
+if (token) boot(); else $('token').focus();
+</script>
+</body>
+</html>
